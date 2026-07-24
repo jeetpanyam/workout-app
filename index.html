@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workout Window</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --base:#14171F;
+    --card:#1E2230;
+    --card-hi:#262B3B;
+    --text:#E8E6DE;
+    --muted:#8B92A8;
+    --amber:#E8A33D;
+    --teal:#4A6670;
+    --green:#6B9080;
+    --line: rgba(232,230,222,0.08);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--base);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    padding:28px 16px 60px;
+  }
+  .app{width:100%;max-width:460px;}
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:0.12em;
+    color:var(--muted);
+    text-transform:uppercase;
+    margin-bottom:6px;
+  }
+  .clock{
+    font-family:'JetBrains Mono',monospace;
+    font-size:15px;
+    color:var(--muted);
+    margin-bottom:24px;
+  }
+  .status-card{
+    background:var(--card);
+    border-radius:20px;
+    padding:28px 24px;
+    border:1px solid var(--line);
+    margin-bottom:20px;
+  }
+  .status-headline{
+    font-family:'Fraunces',serif;
+    font-size:27px;
+    font-weight:600;
+    line-height:1.18;
+    margin:0 0 10px;
+  }
+  .status-sub{
+    font-size:14.5px;
+    color:var(--muted);
+    line-height:1.5;
+    margin:0;
+  }
+  .accent{color:var(--amber);}
+  .accent-green{color:var(--green);}
+
+  .rhythm{
+    background:var(--card);
+    border-radius:20px;
+    padding:22px 20px 18px;
+    border:1px solid var(--line);
+    margin-bottom:20px;
+  }
+  .rhythm h3, .checkin h3, .controls h3{
+    font-family:'Inter';
+    font-weight:600;
+    font-size:13px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin:0 0 16px;
+  }
+  .bar{
+    position:relative;
+    display:flex;
+    width:100%;
+    height:34px;
+    border-radius:8px;
+    overflow:visible;
+  }
+  .seg{
+    height:100%;
+    position:relative;
+  }
+  .seg:first-child{border-radius:8px 0 0 8px;}
+  .seg:last-child{border-radius:0 8px 8px 0;}
+  .now-marker{
+    position:absolute;
+    top:-6px;
+    width:2px;
+    height:46px;
+    background:var(--amber);
+    box-shadow:0 0 8px var(--amber);
+  }
+  .now-marker::after{
+    content:'';
+    position:absolute;
+    top:-5px;
+    left:-4px;
+    width:10px;
+    height:10px;
+    border-radius:50%;
+    background:var(--amber);
+    animation:pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse{
+    0%,100%{opacity:1;transform:scale(1);}
+    50%{opacity:0.6;transform:scale(1.3);}
+  }
+  .legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px 16px;
+    margin-top:16px;
+    font-size:12.5px;
+    color:var(--muted);
+  }
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .dot{width:9px;height:9px;border-radius:3px;display:inline-block;}
+
+  .checkin{
+    background:var(--card);
+    border-radius:20px;
+    padding:22px 24px;
+    border:1px solid var(--line);
+    margin-bottom:20px;
+  }
+  .checkin-prompt{
+    font-size:14.5px;
+    color:var(--text);
+    margin:0 0 14px;
+  }
+  .checkin-prompt .example{
+    color:var(--muted);
+    font-size:12.5px;
+    display:block;
+    margin-top:4px;
+  }
+  .text-row{
+    display:flex;
+    gap:8px;
+  }
+  .text-row textarea{
+    flex:1;
+    resize:none;
+    background:var(--card-hi);
+    border:1px solid var(--line);
+    border-radius:12px;
+    color:var(--text);
+    padding:12px 14px;
+    font-family:'Inter';
+    font-size:14.5px;
+    line-height:1.4;
+    min-height:52px;
+  }
+  .text-row textarea:focus{outline:1px solid var(--amber);}
+  button.update-btn{
+    padding:0 18px;
+    border-radius:12px;
+    border:none;
+    background:var(--amber);
+    color:#1A1500;
+    font-weight:700;
+    font-size:14px;
+    font-family:'Inter';
+    cursor:pointer;
+  }
+  .last-checkin-note{
+    font-size:12px;
+    color:var(--muted);
+    margin-top:12px;
+  }
+
+  .controls{
+    background:var(--card);
+    border-radius:20px;
+    padding:22px 24px;
+    border:1px solid var(--line);
+  }
+  .duration-row{
+    display:flex;
+    gap:8px;
+    margin-bottom:18px;
+  }
+  .dur-btn{
+    flex:1;
+    padding:10px 0;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:var(--card-hi);
+    color:var(--text);
+    font-family:'JetBrains Mono',monospace;
+    font-size:14px;
+    cursor:pointer;
+  }
+  .dur-btn.active{
+    background:var(--amber);
+    color:#1A1500;
+    border-color:var(--amber);
+    font-weight:700;
+  }
+  button.primary{
+    width:100%;
+    padding:15px 0;
+    border-radius:12px;
+    border:none;
+    background:var(--amber);
+    color:#1A1500;
+    font-size:16px;
+    font-weight:700;
+    font-family:'Inter';
+    cursor:pointer;
+  }
+  button.primary:disabled{
+    background:var(--teal);
+    color:#0F1520;
+    cursor:not-allowed;
+    opacity:0.6;
+  }
+  button.secondary{
+    width:100%;
+    padding:12px 0;
+    border-radius:12px;
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--muted);
+    font-size:14px;
+    font-family:'Inter';
+    cursor:pointer;
+    margin-top:10px;
+  }
+  .timer-view{
+    text-align:center;
+  }
+  .timer-view .countdown{
+    font-family:'JetBrains Mono',monospace;
+    font-size:56px;
+    font-weight:700;
+    letter-spacing:0.02em;
+    margin:8px 0 20px;
+  }
+  .streak{
+    font-size:13px;
+    color:var(--muted);
+    margin-top:14px;
+    text-align:center;
+  }
+  .streak .accent-green{font-weight:600;}
+  .toast{
+    font-size:12.5px;
+    color:var(--muted);
+    text-align:center;
+    margin-top:12px;
+    min-height:16px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="eyebrow">Your day, right now</div>
+  <div class="clock" id="clockLine">--:--</div>
+
+  <div class="status-card" id="statusCard">
+    <p class="status-headline" id="statusHeadline">Loading…</p>
+    <p class="status-sub" id="statusSub"></p>
+  </div>
+
+  <div class="checkin">
+    <h3>What's next?</h3>
+    <p class="checkin-prompt">Tell me what you're doing and for how long, and I'll plan your workout around it.
+      <span class="example">e.g. "cooking now, will take 45 mins" or "free right now"</span>
+    </p>
+    <div class="text-row">
+      <textarea id="updateInput" placeholder="I'm cooking now and will take 45 mins…"></textarea>
+      <button class="update-btn" id="updateBtn">Update</button>
+    </div>
+    <div class="last-checkin-note" id="lastCheckinNote"></div>
+  </div>
+
+  <div class="rhythm">
+    <h3>24-hour rhythm</h3>
+    <div class="bar" id="bar"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <div class="controls" id="controls"></div>
+
+  <div class="streak" id="streak"></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+// ---------- Schedule (minutes since midnight) — fallback context only ----------
+const SCHEDULE = [
+  { start: 1050, end: 150,  label: "Office",           color: "#3A4256" },
+  { start: 150,  end: 195,  label: "Commute home",     color: "#4A5268" },
+  { start: 195,  end: 240,  label: "Home / kids milk", color: "#5A5A78" },
+  { start: 240,  end: 570,  label: "Sleep",            color: "#232A3D" },
+  { start: 570,  end: 660,  label: "Kids time",        color: "#5A5A78" },
+  { start: 660,  end: 735,  label: "Kids bath / nap",  color: "#5A5A78" },
+  { start: 735,  end: 780,  label: "Workout window",   color: "#E8A33D" },
+  { start: 780,  end: 930,  label: "Free / cook",      color: "#4A6670" },
+  { start: 930,  end: 960,  label: "Lunch",            color: "#5A5A78" },
+  { start: 960,  end: 1020, label: "Nap",              color: "#232A3D" },
+  { start: 1020, end: 1050, label: "Get ready",        color: "#4A5268" },
+];
+const DEFAULT_WORKOUT_START = 735; // 12:15pm
+const DEFAULT_WORKOUT_END = 780;   // 1:00pm
+
+let selectedDuration = 25;
+let timerInterval = null;
+let timerRemaining = 0;
+let timerRunning = false;
+
+function pad(n){ return n.toString().padStart(2,'0'); }
+function minToLabel(m){
+  m = ((m % 1440) + 1440) % 1440;
+  let h = Math.floor(m/60), min = m%60;
+  const ampm = h < 12 ? 'AM' : 'PM';
+  let h12 = h % 12; if (h12 === 0) h12 = 12;
+  return `${h12}:${pad(min)} ${ampm}`;
+}
+function timeLabelFromMs(ms){
+  const d = new Date(ms);
+  return minToLabel(d.getHours()*60 + d.getMinutes());
+}
+function nowMinutes(){
+  const d = new Date();
+  return d.getHours()*60 + d.getMinutes();
+}
+function todayKey(){
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+}
+function fmtDuration(mins){
+  mins = Math.max(0, Math.round(mins));
+  const h = Math.floor(mins/60), m = mins%60;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+}
+
+// ---------- Storage helpers (localStorage, works standalone) ----------
+async function getLog(){
+  try{
+    const v = localStorage.getItem('workout-log');
+    return v ? JSON.parse(v) : {};
+  }catch(e){ return {}; }
+}
+async function setLog(log){
+  try{ localStorage.setItem('workout-log', JSON.stringify(log)); }catch(e){}
+}
+async function getCheckin(){
+  try{
+    const v = localStorage.getItem('last-checkin');
+    return v ? JSON.parse(v) : null;
+  }catch(e){ return null; }
+}
+async function setCheckin(obj){
+  try{ localStorage.setItem('last-checkin', JSON.stringify(obj)); }catch(e){}
+}
+
+function nextOccurrence(targetMin, fromMin){
+  let delta = targetMin - fromMin;
+  if (delta <= 0) delta += 1440;
+  return delta;
+}
+
+// ---------- Free-text parsing ----------
+function parseDurationMinutes(text){
+  const t = text.toLowerCase();
+  if (/half\s*(an\s*)?hour/.test(t)) return 30;
+  if (/\bquarter\s*(of\s*)?(an\s*)?hour/.test(t)) return 15;
+  let hourMatch = t.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|hr\b)/);
+  if (hourMatch) return Math.round(parseFloat(hourMatch[1]) * 60);
+  if (/\ban\s+hour\b/.test(t)) return 60;
+  let minMatch = t.match(/(\d+)\s*(?:minutes?|mins?|m\b)/);
+  if (minMatch) return parseInt(minMatch[1]);
+  return null;
+}
+function isFreeText(text){
+  return /\b(free|available|nothing to do|open|done for now)\b/.test(text.toLowerCase());
+}
+function parseUpdate(text){
+  const durationMin = parseDurationMinutes(text);
+  if (durationMin){
+    return { type: 'timed', durationMin, label: text };
+  }
+  if (isFreeText(text)){
+    return { type: 'free', label: text };
+  }
+  return { type: 'busy', label: text };
+}
+
+// ---------- Rendering: rhythm bar ----------
+function renderBar(){
+  const bar = document.getElementById('bar');
+  const legend = document.getElementById('legend');
+  bar.innerHTML = '';
+  legend.innerHTML = '';
+  const seen = new Set();
+  SCHEDULE.forEach(block=>{
+    const dur = block.start < block.end ? block.end-block.start : (1440-block.start)+block.end;
+    const seg = document.createElement('div');
+    seg.className = 'seg';
+    seg.style.width = (dur/1440*100)+'%';
+    seg.style.background = block.color;
+    seg.title = `${block.label} · ${minToLabel(block.start)}–${minToLabel(block.end)}`;
+    bar.appendChild(seg);
+    if (!seen.has(block.label)){
+      seen.add(block.label);
+      const item = document.createElement('span');
+      item.innerHTML = `<span class="dot" style="background:${block.color}"></span>${block.label}`;
+      legend.appendChild(item);
+    }
+  });
+  const marker = document.createElement('div');
+  marker.className = 'now-marker';
+  marker.id = 'nowMarker';
+  bar.appendChild(marker);
+  positionMarker();
+}
+function positionMarker(){
+  const m = nowMinutes();
+  const pct = m/1440*100;
+  const marker = document.getElementById('nowMarker');
+  if (marker) marker.style.left = pct+'%';
+}
+
+// ---------- Check-in update handler ----------
+document.getElementById('updateBtn').onclick = async ()=>{
+  const input = document.getElementById('updateInput');
+  const text = input.value.trim();
+  if (!text){ showToast('Type what you\'re up to first.'); return; }
+  const parsed = parseUpdate(text);
+  const now = Date.now();
+  let obj = { label: text, at: now, type: parsed.type };
+  if (parsed.type === 'timed'){
+    obj.durationMin = parsed.durationMin;
+    obj.plannedStart = now + parsed.durationMin*60000;
+  } else if (parsed.type === 'free'){
+    obj.expiresAt = now + 30*60000;
+  } else {
+    obj.expiresAt = now + 30*60000;
+  }
+  await setCheckin(obj);
+  input.value = '';
+  showToast('Got it — planning around that.');
+  render();
+};
+
+// ---------- Main render ----------
+async function render(){
+  const m = nowMinutes();
+  document.getElementById('clockLine').textContent = `${minToLabel(m)} · ${new Date().toDateString()}`;
+  positionMarker();
+
+  const log = await getLog();
+  const doneToday = log[todayKey()] === 'done';
+  const checkin = await getCheckin();
+  const now = Date.now();
+
+  const headline = document.getElementById('statusHeadline');
+  const sub = document.getElementById('statusSub');
+  const controls = document.getElementById('controls');
+  const note = document.getElementById('lastCheckinNote');
+
+  note.textContent = checkin
+    ? `Last update at ${timeLabelFromMs(checkin.at)}: "${checkin.label}"`
+    : 'No update yet today — using your usual schedule.';
+
+  if (timerRunning){
+    renderTimerView(controls);
+    return;
+  }
+
+  if (doneToday){
+    headline.innerHTML = `Done for today <span class="accent-green">✓</span>`;
+    sub.textContent = `Already worked out today. Rest easy.`;
+    renderIdleControls(controls, false);
+    renderStreak(log);
+    return;
+  }
+
+  if (checkin && checkin.type === 'timed'){
+    if (now < checkin.plannedStart){
+      const remain = (checkin.plannedStart - now) / 60000;
+      headline.innerHTML = `Planned for <span class="accent">${timeLabelFromMs(checkin.plannedStart)}</span>`;
+      sub.textContent = `Got it — you're on that for ${fmtDuration(checkin.durationMin)}. Workout planned right after, in ${fmtDuration(remain)}.`;
+      renderIdleControls(controls, false);
+    } else {
+      headline.innerHTML = `Time to work out`;
+      sub.textContent = `That should be wrapped up by now. Ready to start?`;
+      renderIdleControls(controls, true);
+    }
+  } else if (checkin && checkin.type === 'free' && now < checkin.expiresAt){
+    const minsLeft = (checkin.expiresAt - now) / 60000;
+    headline.innerHTML = `You're <span class="accent">free</span> — go now`;
+    sub.textContent = `This window holds for ${fmtDuration(minsLeft)}.`;
+    renderIdleControls(controls, true);
+  } else if (checkin && checkin.type === 'busy' && now < checkin.expiresAt){
+    headline.innerHTML = `Busy: <span class="accent">${checkin.label}</span>`;
+    sub.textContent = `Noted. I'll check back around ${timeLabelFromMs(checkin.expiresAt)} — or update me sooner.`;
+    renderIdleControls(controls, false);
+  } else {
+    // No active check-in — fall back to default schedule window
+    const isOpen = m >= DEFAULT_WORKOUT_START && m < DEFAULT_WORKOUT_END;
+    if (isOpen){
+      headline.innerHTML = `Usual window is <span class="accent">open</span>`;
+      sub.textContent = `Based on your regular schedule, this is your workout slot — update above if that's changed.`;
+      renderIdleControls(controls, true);
+    } else {
+      const delta = nextOccurrence(DEFAULT_WORKOUT_START, m);
+      headline.innerHTML = `Outside usual window`;
+      sub.textContent = `Regular slot opens at ${minToLabel(DEFAULT_WORKOUT_START)} (in ${fmtDuration(delta)}). Update above if that's changed.`;
+      renderIdleControls(controls, false);
+    }
+  }
+
+  renderStreak(log);
+}
+
+function renderIdleControls(controls, canStart){
+  controls.innerHTML = `
+    <h3>Session length</h3>
+    <div class="duration-row" id="durRow">
+      ${[20,25,30].map(d=>`<button class="dur-btn ${d===selectedDuration?'active':''}" data-d="${d}">${d} min</button>`).join('')}
+    </div>
+    <button class="primary" id="startBtn" ${canStart?'':'disabled'}>${canStart? 'Start workout' : 'Not the moment'}</button>
+  `;
+  document.querySelectorAll('.dur-btn').forEach(b=>{
+    b.onclick = ()=>{ selectedDuration = parseInt(b.dataset.d); render(); };
+  });
+  const startBtn = document.getElementById('startBtn');
+  if (startBtn) startBtn.onclick = startWorkout;
+}
+
+function renderTimerView(controls){
+  const mins = Math.floor(timerRemaining/60);
+  const secs = timerRemaining%60;
+  controls.innerHTML = `
+    <div class="timer-view">
+      <h3>Workout in progress</h3>
+      <div class="countdown">${pad(mins)}:${pad(secs)}</div>
+      <button class="primary" id="doneBtn">Mark done now</button>
+      <button class="secondary" id="stopBtn">Stop</button>
+    </div>
+  `;
+  document.getElementById('doneBtn').onclick = finishWorkout;
+  document.getElementById('stopBtn').onclick = stopWorkout;
+}
+
+async function renderStreak(log){
+  let streak = 0;
+  let d = new Date();
+  while(true){
+    const key = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+    if (log[key] === 'done'){ streak++; d.setDate(d.getDate()-1); }
+    else break;
+  }
+  document.getElementById('streak').innerHTML = streak > 0
+    ? `<span class="accent-green">${streak} day${streak>1?'s':''}</span> streak`
+    : `No streak yet — start today`;
+}
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  setTimeout(()=>{ if(t.textContent===msg) t.textContent=''; }, 3500);
+}
+
+function startWorkout(){
+  timerRemaining = selectedDuration*60;
+  timerRunning = true;
+  render();
+  timerInterval = setInterval(async ()=>{
+    timerRemaining--;
+    if (timerRemaining <= 0){
+      clearInterval(timerInterval);
+      await finishWorkout();
+      return;
+    }
+    if (timerRunning) renderTimerView(document.getElementById('controls'));
+  },1000);
+}
+
+async function finishWorkout(){
+  clearInterval(timerInterval);
+  timerRunning = false;
+  const log = await getLog();
+  log[todayKey()] = 'done';
+  await setLog(log);
+  showToast('Nice — logged as done for today.');
+  render();
+}
+
+function stopWorkout(){
+  clearInterval(timerInterval);
+  timerRunning = false;
+  render();
+}
+
+// ---------- Init ----------
+renderBar();
+render();
+setInterval(()=>{ if(!timerRunning) render(); }, 30000);
+setInterval(positionMarker, 30000);
+</script>
+</body>
+</html>
