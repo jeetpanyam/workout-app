@@ -27,9 +27,42 @@
     min-height:100vh;
     display:flex;
     justify-content:center;
-    padding:28px 16px 60px;
+    padding:24px 16px 60px;
   }
   .app{width:100%;max-width:460px;}
+
+  .next-badge{
+    background:linear-gradient(135deg, #2A2410, #1E2230);
+    border:1px solid rgba(232,163,61,0.35);
+    border-radius:20px;
+    padding:18px 22px;
+    margin-bottom:18px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+  .next-badge-label{
+    font-family:'Inter';
+    font-weight:600;
+    font-size:12px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .next-badge-time{
+    font-family:'JetBrains Mono',monospace;
+    font-size:26px;
+    font-weight:700;
+    color:var(--amber);
+  }
+  .next-badge-time.now{color:var(--green);}
+  .next-badge-sub{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11.5px;
+    color:var(--muted);
+    margin-top:2px;
+  }
+
   .eyebrow{
     font-family:'JetBrains Mono',monospace;
     font-size:12px;
@@ -270,6 +303,15 @@
 </head>
 <body>
 <div class="app">
+
+  <div class="next-badge">
+    <div>
+      <div class="next-badge-label">Next workout</div>
+      <div class="next-badge-sub" id="nextBadgeSub"></div>
+    </div>
+    <div class="next-badge-time" id="nextBadgeTime">--:--</div>
+  </div>
+
   <div class="eyebrow">Your day, right now</div>
   <div class="clock" id="clockLine">--:--</div>
 
@@ -404,6 +446,29 @@ function parseUpdate(text){
   return { type: 'busy', label: text };
 }
 
+// ---------- Plan computation (single source of truth for badge + status + controls) ----------
+function computePlan(checkin, doneToday, m, now){
+  if (doneToday) return { state: 'done' };
+
+  if (checkin && checkin.type === 'timed'){
+    if (now < checkin.plannedStart){
+      return { state: 'planned', timeMs: checkin.plannedStart, reason: checkin.label };
+    }
+    return { state: 'now', timeMs: now, reason: checkin.label };
+  }
+  if (checkin && checkin.type === 'free' && now < checkin.expiresAt){
+    return { state: 'now', timeMs: now, expiresAt: checkin.expiresAt, reason: checkin.label };
+  }
+  if (checkin && checkin.type === 'busy' && now < checkin.expiresAt){
+    return { state: 'busy', timeMs: checkin.expiresAt, reason: checkin.label };
+  }
+  // fallback: default fixed schedule
+  const isOpen = m >= DEFAULT_WORKOUT_START && m < DEFAULT_WORKOUT_END;
+  if (isOpen) return { state: 'now', timeMs: now, fallback: true };
+  const delta = nextOccurrence(DEFAULT_WORKOUT_START, m);
+  return { state: 'planned', timeMs: now + delta*60000, fallback: true };
+}
+
 // ---------- Rendering: rhythm bar ----------
 function renderBar(){
   const bar = document.getElementById('bar');
@@ -476,17 +541,36 @@ async function render(){
   const sub = document.getElementById('statusSub');
   const controls = document.getElementById('controls');
   const note = document.getElementById('lastCheckinNote');
+  const badgeTime = document.getElementById('nextBadgeTime');
+  const badgeSub = document.getElementById('nextBadgeSub');
 
   note.textContent = checkin
     ? `Last update at ${timeLabelFromMs(checkin.at)}: "${checkin.label}"`
     : 'No update yet today — using your usual schedule.';
+
+  const plan = computePlan(checkin, doneToday, m, now);
+
+  // ---- Top badge, always visible ----
+  if (plan.state === 'done'){
+    badgeTime.textContent = 'Done ✓';
+    badgeTime.classList.add('now');
+    badgeSub.textContent = 'Completed today';
+  } else if (plan.state === 'now'){
+    badgeTime.textContent = 'NOW';
+    badgeTime.classList.add('now');
+    badgeSub.textContent = plan.reason ? `Based on: "${plan.reason}"` : 'Window is open';
+  } else {
+    badgeTime.textContent = timeLabelFromMs(plan.timeMs);
+    badgeTime.classList.remove('now');
+    badgeSub.textContent = plan.reason ? `After: "${plan.reason}"` : 'Based on your usual schedule';
+  }
 
   if (timerRunning){
     renderTimerView(controls);
     return;
   }
 
-  if (doneToday){
+  if (plan.state === 'done'){
     headline.innerHTML = `Done for today <span class="accent-green">✓</span>`;
     sub.textContent = `Already worked out today. Rest easy.`;
     renderIdleControls(controls, false);
@@ -494,39 +578,33 @@ async function render(){
     return;
   }
 
-  if (checkin && checkin.type === 'timed'){
-    if (now < checkin.plannedStart){
-      const remain = (checkin.plannedStart - now) / 60000;
-      headline.innerHTML = `Planned for <span class="accent">${timeLabelFromMs(checkin.plannedStart)}</span>`;
-      sub.textContent = `Got it — you're on that for ${fmtDuration(checkin.durationMin)}. Workout planned right after, in ${fmtDuration(remain)}.`;
-      renderIdleControls(controls, false);
-    } else {
-      headline.innerHTML = `Time to work out`;
-      sub.textContent = `That should be wrapped up by now. Ready to start?`;
-      renderIdleControls(controls, true);
-    }
-  } else if (checkin && checkin.type === 'free' && now < checkin.expiresAt){
+  if (plan.state === 'planned' && !plan.fallback){
+    const remain = (plan.timeMs - now) / 60000;
+    headline.innerHTML = `Planned for <span class="accent">${timeLabelFromMs(plan.timeMs)}</span>`;
+    sub.textContent = `Got it — you're on that for a bit. Workout planned right after, in ${fmtDuration(remain)}.`;
+    renderIdleControls(controls, false);
+  } else if (plan.state === 'now' && checkin && checkin.type === 'timed'){
+    headline.innerHTML = `Time to work out`;
+    sub.textContent = `That should be wrapped up by now. Ready to start?`;
+    renderIdleControls(controls, true);
+  } else if (plan.state === 'now' && checkin && checkin.type === 'free'){
     const minsLeft = (checkin.expiresAt - now) / 60000;
     headline.innerHTML = `You're <span class="accent">free</span> — go now`;
     sub.textContent = `This window holds for ${fmtDuration(minsLeft)}.`;
     renderIdleControls(controls, true);
-  } else if (checkin && checkin.type === 'busy' && now < checkin.expiresAt){
-    headline.innerHTML = `Busy: <span class="accent">${checkin.label}</span>`;
-    sub.textContent = `Noted. I'll check back around ${timeLabelFromMs(checkin.expiresAt)} — or update me sooner.`;
+  } else if (plan.state === 'busy'){
+    headline.innerHTML = `Busy: <span class="accent">${plan.reason}</span>`;
+    sub.textContent = `Noted. I'll check back around ${timeLabelFromMs(plan.timeMs)} — or update me sooner.`;
     renderIdleControls(controls, false);
+  } else if (plan.state === 'now'){
+    headline.innerHTML = `Usual window is <span class="accent">open</span>`;
+    sub.textContent = `Based on your regular schedule, this is your workout slot — update above if that's changed.`;
+    renderIdleControls(controls, true);
   } else {
-    // No active check-in — fall back to default schedule window
-    const isOpen = m >= DEFAULT_WORKOUT_START && m < DEFAULT_WORKOUT_END;
-    if (isOpen){
-      headline.innerHTML = `Usual window is <span class="accent">open</span>`;
-      sub.textContent = `Based on your regular schedule, this is your workout slot — update above if that's changed.`;
-      renderIdleControls(controls, true);
-    } else {
-      const delta = nextOccurrence(DEFAULT_WORKOUT_START, m);
-      headline.innerHTML = `Outside usual window`;
-      sub.textContent = `Regular slot opens at ${minToLabel(DEFAULT_WORKOUT_START)} (in ${fmtDuration(delta)}). Update above if that's changed.`;
-      renderIdleControls(controls, false);
-    }
+    const delta = (plan.timeMs - now) / 60000;
+    headline.innerHTML = `Outside usual window`;
+    sub.textContent = `Regular slot opens at ${timeLabelFromMs(plan.timeMs)} (in ${fmtDuration(delta)}). Update above if that's changed.`;
+    renderIdleControls(controls, false);
   }
 
   renderStreak(log);
